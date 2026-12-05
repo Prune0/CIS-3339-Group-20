@@ -153,58 +153,111 @@ router.put("/update/:id", authMiddleWare, (req, res, next) => {
   );
 });
 
+// ---------------------------------------------------------------------------
+// B1: event registration
+//
+// Rules (see API-CONTRACTS.md):
+//  - client and event must both exist in the logged-in user's org, else 404
+//  - registering twice never creates a duplicate -> 200 { message: "Already registered" }
+//  - deregistering someone who isn't registered -> 200 { message: "Not registered" }
+//  - both routes are editor-only (403 for viewers)
+//
+// INTEGRATION NOTE (S1): when the S1 branch lands, replace `requireEditor`
+// with `requireRole('editor')`, and `orgIdFor(req)` with the shared `withOrg`
+// helper. Nothing else in these handlers needs to change.
+// ---------------------------------------------------------------------------
+const mongoose = require("mongoose");
+
+const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+// org comes from the JWT once S1 adds orgId to the token; ORG_ID until then
+const orgIdFor = (req) => (req.user && req.user.orgId) || org;
+
+// temporary stand-in for S1's requireRole('editor')
+const requireEditor = (req, res, next) => {
+  if (!req.user || req.user.role !== "editor") {
+    return res
+      .status(403)
+      .json({ error: "Editor access is required for this action" });
+  }
+  next();
+};
+
+// Checks that both records exist in the user's org. Sends the 404 itself and
+// returns false if either is missing, so the route can just `return`.
+async function findEventAndClient(req, res) {
+  const { event: eventId, client: clientId } = req.query;
+  const orgId = orgIdFor(req);
+
+  // a malformed id can't match anything, so treat it as not found
+  // (otherwise Mongoose throws a CastError and the user sees a 500)
+  const [event, client] = await Promise.all([
+    isValidId(eventId)
+      ? events.findOne({ _id: eventId, org: orgId }).select("_id").lean()
+      : null,
+    isValidId(clientId)
+      ? clients.findOne({ _id: clientId, orgs: orgId }).select("_id").lean()
+      : null,
+  ]);
+
+  if (!event) {
+    res.status(404).json({ error: "Event not found" });
+    return null;
+  }
+  if (!client) {
+    res.status(404).json({ error: "Client not found" });
+    return null;
+  }
+  return { eventId, clientId, orgId };
+}
+
 // API endpoint to PUT -> add attendee to event
-router.put("/register", authMiddleWare, (req, res, next) => {
-  events.find(
-    { _id: req.query.event, attendees: req.query.client, org: org },
-    (error, data) => {
-      if (error) {
-        return next(error);
-      } else {
-        // only add attendee if not yet signed up
-        if (!data.length) {
-          events.findByIdAndUpdate(
-            req.query.event,
-            { $push: { attendees: req.query.client } },
-            (error, data) => {
-              if (error) {
-                return next(error);
-              } else {
-                res.status(200).send("Client added to event");
-              }
-            }
-          );
-        } else {
-          res.status(400).send("Client already added to event");
-        }
-      }
+// PUT /events/register?event=<eventId>&client=<clientId>
+router.put("/register", authMiddleWare, requireEditor, async (req, res, next) => {
+  try {
+    const ids = await findEventAndClient(req, res);
+    if (!ids) return;
+    const { eventId, clientId, orgId } = ids;
+
+    // One atomic update: it only matches if the client is NOT already in
+    // attendees, so two fast clicks can't both add the client.
+    const updated = await events.findOneAndUpdate(
+      { _id: eventId, org: orgId, attendees: { $ne: clientId } },
+      { $addToSet: { attendees: clientId } },
+      { new: true }
+    );
+
+    if (!updated) {
+      return res.status(200).json({ message: "Already registered" });
     }
-  );
+    res.status(200).json(updated);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // API endpoint to PUT -> remove attendee from event
-router.put("/deregister", authMiddleWare, (req, res, next) => {
-  events.findByIdAndUpdate(
-    req.query.event,
-    { $pull: { attendees: req.query.client } },
-    (error, data) => {
-      if (error) {
-        return next(error);
-      } else {
-        clients.findByIdAndUpdate(
-          req.query.client,
-          { $pull: { events: req.query.event } },
-          (error, data) => {
-            if (error) {
-              return next(error);
-            } else {
-              res.send("Client deregistered with event");
-            }
-          }
-        );
-      }
+// PUT /events/deregister?event=<eventId>&client=<clientId>
+router.put("/deregister", authMiddleWare, requireEditor, async (req, res, next) => {
+  try {
+    const ids = await findEventAndClient(req, res);
+    if (!ids) return;
+    const { eventId, clientId, orgId } = ids;
+
+    // only matches if the client IS currently registered
+    const updated = await events.findOneAndUpdate(
+      { _id: eventId, org: orgId, attendees: clientId },
+      { $pull: { attendees: clientId } },
+      { new: true }
+    );
+
+    if (!updated) {
+      return res.status(200).json({ message: "Not registered" });
     }
-  );
+    res.status(200).json(updated);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // API endpoint to hard DELETE event by ID
