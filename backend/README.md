@@ -45,37 +45,42 @@ Common connection errors:
 Registration is one atomic update that only matches when the client is not already an attendee. Two quick clicks therefore can't add the same client twice.
 
 ### Before startup
-You need to setup a MongoDB database (can be local or remote).
 
-Make sure you have a collection named 'org' in your database that contains at least one organization with the orgid listed in your environment variable (see below).
+Ensure that `backend/.env` contains all required environment
+variables listed in `.env.example`.
 
-An example document inside the org collection in the DB could look like:
-```
-{
-    "_id" : ObjectId("64e0380b3cc28d087655693b"),
-    "name" : "Community Center"
-}
+Initialize the MongoDB database by running:
+
+```powershell
+npm run db:init
 ```
 
-The database also needs to contain users with hashed passwords and their role. We provide a sample script to create hashed passwords. Please read more about hased password with bcrypt https://heynode.com/blog/2020-04/salt-and-hash-passwords-bcrypt/. There should be at least one user with the viewer role and one with the editor role.
+This command automatically:
 
-An example document inside the 'users' collection in the DB could look like:
-```
-{
-    "_id" : ObjectId("64e03e5e3cc28d0886756963"),
-    "username" : "marry",
-    "role" : "editor",
-    "password" : "$2b$10$Vt4jS2ORVImiuyhvAbS1DO8tnEUB0buUUadpFVoho6TfJXzKbRi8a",
-    "org" : ObjectId("64e0380b3cc28d087655693b")
-}
-```
+- Validates the required environment configuration.
+- Connects to MongoDB.
+- Creates the organization matching `ORG_ID` if needed.
+- Creates the viewer and editor demo accounts.
+- Hashes demo account passwords using bcrypt.
+- Seeds 15 clients, 15 services, and 15 events.
+- Creates five initial event registrations on a fresh database.
+- Prevents duplicate seed records on repeated runs.
+- Displays an initialization summary.
 
-Setup a .env file with the following variables: MONGO_URL, PORT, ORG_ID and JWT_SECRET
+No manual collection creation or password hashing is required.
 
-    MONGO_URL= that is the Mongo URL connection string
-    PORT= e.g.3000
-    ORG_ID = that is the orgid
-    JWT_SECRET=this can be a randomly generated string. It is used to verify JWT tokens
+#### Demo accounts
+
+| Username | Password | Role |
+| --- | --- | --- |
+| user | user | viewer |
+| admin | admin | editor |
+
+The initialization command preserves existing data and does
+not perform a destructive database reset.
+
+For complete initialization instructions, environment variables,
+and testing details, see [D1 Documentation](../README-D1.md).
 
 ### Start the backend
 
