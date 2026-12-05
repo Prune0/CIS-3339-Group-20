@@ -14,42 +14,38 @@ This branch implements the S1 backend security requirements for clients, events,
 
 ## Local setup
 
-Requirements: Node.js, npm, and access to a MongoDB database containing the organization's records.
+Requirements: Node.js, npm, and access to the course MongoDB database.
 
-1. Create `backend/.env` locally (do not commit it):
+1. Verify that `backend/.env` contains the required grading
+   configuration. See [D1 Documentation](README-D1.md) for
+   the complete list of environment variables.
 
-   ```dotenv
-   MONGO_URL=mongodb+srv://<database-user>:<database-password>@<cluster>/<database>
-   PORT=3000
-   ORG_ID=<organization-object-id>
-   JWT_SECRET=<long-random-secret>
-   CORS_ORIGIN=http://localhost:5173
+2. Install backend dependencies, initialize the database,
+   and start the backend:
+
+   ```powershell
+   cd backend
+   npm ci
+   npm run db:init
+   npm start
    ```
 
-   Use the MongoDB URI and organization ID supplied for your deployment. `ORG_ID` is still used by the login and organization-name endpoints; data access to clients, events, and services is scoped to the organization claim in each user's JWT.
-
-2. Ensure the MongoDB `users` collection has the assignment accounts, with bcrypt-hashed passwords and the correct organization:
+   The initialization script automatically creates the
+   organization and demo accounts with bcrypt-hashed passwords.
 
    | Username | Password | Role |
    | --- | --- | --- |
-   | `admin` | `admin` | `editor` |
-   | `user` | `user` | `viewer` |
+   | admin | admin | editor |
+   | user | user | viewer |
 
-   User records must have an `org` field referencing the organization's ID. Never store plaintext passwords in MongoDB.
-
-3. Configure `frontend/.env`:
+3. Verify that `frontend/.env` contains:
 
    ```dotenv
    VITE_ROOT_API=http://localhost:3000
    ```
 
-4. Start the backend and frontend in separate terminals:
-
-   ```powershell
-   cd backend
-   npm install
-   npm start
-   ```
+4. Start the frontend in a separate terminal from the
+   project root:
 
    ```powershell
    cd frontend
@@ -57,7 +53,8 @@ Requirements: Node.js, npm, and access to a MongoDB database containing the orga
    npm run dev
    ```
 
-   Open the Vite URL (normally `http://localhost:5173`) and sign in with either assignment account.
+   Open `http://localhost:5173` and sign in with either
+   assignment account.
 
 ## Deployment and integration checks
 
@@ -68,7 +65,3 @@ Requirements: Node.js, npm, and access to a MongoDB database containing the orga
 - Sign in as `admin`: authorized mutations should work. A record belonging to another organization should not be readable, updated, or deleted (the API returns not found).
 - Confirm login failures return `Invalid username or password` without revealing whether the username exists.
 - Confirm a browser request from an origin other than `CORS_ORIGIN` is not granted cross-origin access.
-
-## Credential handling
-
-Keep both environment files out of Git and submit deployment credentials only through the course's private submission channel. Credentials shared in chat or source control should be rotated before deployment.
