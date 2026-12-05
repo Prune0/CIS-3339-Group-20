@@ -3,3 +3,7 @@
 **/.env
 **/.env.*
 !**/.env.example
+# Course exception: the grading .env files ARE committed (Project-README, D1).
+# Course-only credentials; rotate them after grading.
+!backend/.env
+!frontend/.env
