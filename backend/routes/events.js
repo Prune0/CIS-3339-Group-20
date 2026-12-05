@@ -63,7 +63,7 @@ router.get('/id/:id', requireAuth, async (req, res, next) => {
   try {
     const event = await events.findOne(withOrg({ _id: req.params.id }, req));
     if (!event) {
-      return res.status(404).send('Event not found');
+      return res.status(404).json({ error: 'Event not found' });
     }
     return res.json(event);
   } catch (error) {
@@ -81,7 +81,7 @@ router.get('/search', requireAuth, async (req, res, next) => {
       filter.date = req.query.eventDate;
       break;
     default:
-      return res.status(400).send('invalid searchBy');
+      return res.status(400).json({ error: 'invalid searchBy' });
   }
 
   try {
@@ -94,7 +94,7 @@ router.get('/search', requireAuth, async (req, res, next) => {
 router.get('/client/:id', requireAuth, async (req, res, next) => {
   try {
     if (!(await clientBelongsToOrganization(req.params.id, req))) {
-      return res.status(404).send('Client not found');
+      return res.status(404).json({ error: 'Client not found' });
     }
     return res.json(
       await events.find(withOrg({ attendees: req.params.id }, req))
@@ -110,7 +110,7 @@ router.get(
   async (req, res, next) => {
     try {
       if (!(await clientBelongsToOrganization(req.params.id, req))) {
-        return res.status(404).send('Client not found');
+        return res.status(404).json({ error: 'Client not found' });
       }
       const eventList = await events.find(
         withOrg({ attendees: { $nin: [req.params.id] } }, req)
@@ -126,7 +126,7 @@ router.get('/attendees/:id', requireAuth, async (req, res, next) => {
   try {
     const event = await events.findOne(withOrg({ _id: req.params.id }, req));
     if (!event) {
-      return res.status(404).send('Event not found');
+      return res.status(404).json({ error: 'Event not found' });
     }
     const attendeeList = await clients.find(
       withOrg({ _id: { $in: event.attendees } }, req, 'orgs')
@@ -155,7 +155,9 @@ router.post('/', requireAuth, requireRole('editor'), async (req, res, next) => {
     if (!(await referencesBelongToOrganization(newEvent, req))) {
       return res
         .status(400)
-        .send('Event references must belong to your organization');
+        .json({
+          error: 'Event references must belong to your organization'
+        });
     }
     await events.create(newEvent);
     return res.status(200).send('New event created successfully');
@@ -177,7 +179,9 @@ router.put(
       if (!(await referencesBelongToOrganization(update, req))) {
         return res
           .status(400)
-          .send('Event references must belong to your organization');
+          .json({
+            error: 'Event references must belong to your organization'
+          });
       }
       const event = await events.findOneAndUpdate(
         withOrg({ _id: req.params.id }, req),
@@ -185,7 +189,7 @@ router.put(
         { runValidators: true }
       );
       if (!event) {
-        return res.status(404).send('Event not found');
+        return res.status(404).json({ error: 'Event not found' });
       }
       return res.status(200).send('Event updated successfully');
     } catch (error) {
@@ -342,12 +346,14 @@ router.delete(
       const eventFilter = withOrg({ _id: req.params.id }, req);
       const event = await events.findOne(eventFilter);
       if (!event) {
-        return res.status(404).send('Event not found');
+        return res.status(404).json({ error: 'Event not found' });
       }
       if (event.attendees.length) {
         return res
           .status(400)
-          .send("Event has attendees and can't be deleted.");
+          .json({
+            error: "Event has attendees and can't be deleted."
+          });
       }
       await events.findOneAndDelete(eventFilter);
       return res.status(200).send('Event deleted successfully');

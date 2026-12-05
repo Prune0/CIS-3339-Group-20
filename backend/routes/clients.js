@@ -19,7 +19,7 @@ router.get('/id/:id', requireAuth, async (req, res, next) => {
       withOrg({ _id: req.params.id }, req, 'orgs')
     );
     if (!client) {
-      return res.status(404).send('Client not found');
+      return res.status(404).json({ error: 'Client not found' });
     }
     return res.json(client);
   } catch (error) {
@@ -55,7 +55,7 @@ router.get('/search', requireAuth, async (req, res, next) => {
       }
       break;
     default:
-      return res.status(400).send('invalid searchBy');
+      return res.status(400).json({ error: 'invalid searchBy' });
   }
 
   try {
@@ -96,7 +96,7 @@ router.put(
         { runValidators: true }
       );
       if (!client) {
-        return res.status(404).send('Client not found.');
+        return res.status(404).json({ error: 'Client not found' });
       }
       return res.status(201).send('Client updated successfully');
     } catch (error) {
@@ -114,7 +114,7 @@ router.delete(
       const clientFilter = withOrg({ _id: req.params.id }, req, 'orgs');
       const client = await clients.findOne(clientFilter);
       if (!client) {
-        return res.status(404).send('Client not found');
+        return res.status(404).json({ error: 'Client not found' });
       }
 
       const registeredEvents = await events.find(
@@ -123,7 +123,9 @@ router.delete(
       if (registeredEvents.length) {
         return res
           .status(406)
-          .send("Client is signed up for events and can't be deleted.");
+          .json({
+            error: "Client is signed up for events and can't be deleted."
+          });
       }
 
       await clients.findOneAndDelete(clientFilter);

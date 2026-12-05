@@ -5,7 +5,7 @@ function requireAuth(req, res, next) {
   const [scheme, token] = authorization.split(' ');
 
   if (scheme !== 'Bearer' || !token) {
-    return res.status(401).json({ message: 'Authorization required' });
+    return res.status(401).json({ error: 'Authorization required' });
   }
 
   try {
@@ -14,20 +14,20 @@ function requireAuth(req, res, next) {
       typeof decoded.orgId !== 'string' ||
       !/^[a-f\d]{24}$/i.test(decoded.orgId)
     ) {
-      return res.status(401).json({ message: 'Token is not valid' });
+      return res.status(401).json({ error: 'Token is not valid' });
     }
 
     req.user = decoded;
     return next();
   } catch (error) {
-    return res.status(401).json({ message: 'Token is not valid' });
+    return res.status(401).json({ error: 'Token is not valid' });
   }
 }
 
 function requireRole(role) {
   return (req, res, next) => {
     if (!req.user || req.user.role !== role) {
-      return res.status(403).json({ message: 'Insufficient permissions' });
+      return res.status(403).json({ error: 'Insufficient permissions' });
     }
 
     return next();

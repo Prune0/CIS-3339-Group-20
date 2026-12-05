@@ -36,6 +36,17 @@ app.use('/org', require('./routes/org'));
 app.use('/services', require('./routes/services'));
 app.use('/users', require('./routes/users'));
 
+// Public health check: no authentication is required.
+app.get('/health', (req, res) => {
+  const db =
+    mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
+
+  res.status(200).json({
+    status: 'ok',
+    db
+  });
+});
+
 // ---------------------------------------------------------------------------
 // MongoDB connection
 // Checks the config first, connects, and only then starts listening, so the
@@ -78,11 +89,48 @@ mongoose
     process.exit(1);
   });
 
-// error handler
-app.use(function (err, req, res, next) {
-  console.error(err.message);
-  if (!err.statusCode) {
-    err.statusCode = 500;
-  }
-  res.status(err.statusCode).send(err.message);
+// A route with no registered handler is a 404.
+app.use((req, res) => {
+  res.status(404).json({ error: 'Route not found' });
 });
+
+// Centralized error handler. Keep internal and database details out of responses.
+app.use((err, req, res, next) => {
+  let statusCode = err.statusCode || err.status;
+
+  if (err.name === 'ValidationError' || err.name === 'CastError') {
+    statusCode = 400;
+  } else if (err.code === 11000) {
+    statusCode = 400;
+  }
+
+  statusCode =
+    Number.isInteger(statusCode) && statusCode >= 400 && statusCode < 600
+      ? statusCode
+      : 500;
+
+  if (statusCode === 500) {
+    console.error('Unhandled server error');
+  }
+
+  let message;
+  if (err.name === 'ValidationError' || err.name === 'CastError') {
+    message = 'Invalid request';
+  } else if (err.code === 11000) {
+    message = 'Record already exists';
+  } else if (
+    statusCode !== 500 &&
+    typeof err.message === 'string' &&
+    err.message
+  ) {
+    message = err.message;
+  } else if (statusCode === 404) {
+    message = 'Resource not found';
+  } else {
+    message = 'Internal server error';
+  }
+
+  res.status(statusCode).json({ error: message });
+});
+
+module.exports = app;
