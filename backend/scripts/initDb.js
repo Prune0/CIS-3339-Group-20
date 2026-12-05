@@ -223,7 +223,7 @@ async function initializeDatabase() {
           lastName: lastNames[i],
           email: `client${i + 1}@example.com`,
           phoneNumber: {
-            primary: `713-555-${String(100 + i).padStart(4, '0')}`
+            primary: `713555${String(100 + i).padStart(4, '0')}`
           },
           address: {
             line1: `${100 + i} Sample Street`,
