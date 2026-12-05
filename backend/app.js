@@ -22,16 +22,6 @@ app.use(
 // suppress mongoose warning to prepare for new version
 mongoose.set('strictQuery', false);
 
-// sets up mongoose for the mongoDB connection
-mongoose
-  .connect(process.env.MONGO_URL)
-  .then(() => {
-    console.log('Database connection Success!');
-  })
-  .catch((err) => {
-    console.error('Mongo Connection Error', err);
-  });
-
 // declare port number for the api
 const PORT = process.env.PORT || 3000;
 
@@ -46,9 +36,47 @@ app.use('/org', require('./routes/org'));
 app.use('/services', require('./routes/services'));
 app.use('/users', require('./routes/users'));
 
-app.listen(PORT, () => {
-  console.log(`Server listening on port ${PORT}`);
-});
+// ---------------------------------------------------------------------------
+// MongoDB connection
+// Checks the config first, connects, and only then starts listening, so the
+// API never runs "up" against a database it can't reach.
+// ---------------------------------------------------------------------------
+const REQUIRED_ENV = ['MONGO_URL', 'ORG_ID', 'JWT_SECRET'];
+const missing = REQUIRED_ENV.filter((name) => !process.env[name]);
+if (missing.length) {
+  console.error(
+    `Missing required environment variable(s): ${missing.join(', ')}.\n` +
+      'Check backend/.env (see backend/.env.example).'
+  );
+  process.exit(1);
+}
+
+// log connection state changes (helps when the Atlas connection drops)
+mongoose.connection.on('disconnected', () =>
+  console.warn('MongoDB disconnected')
+);
+mongoose.connection.on('reconnected', () =>
+  console.log('MongoDB reconnected')
+);
+
+mongoose
+  .connect(process.env.MONGO_URL, { serverSelectionTimeoutMS: 10000 })
+  .then((conn) => {
+    // host and database name only: never print the connection string,
+    // it contains the password
+    const { host, name } = conn.connection;
+    console.log(`Database connection Success! (${host}/${name})`);
+    app.listen(PORT, () => {
+      console.log(`Server listening on port ${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Mongo Connection Error:', err.message);
+    console.error(
+      'Check MONGO_URL in backend/.env, and that your IP is allowed in Atlas Network Access.'
+    );
+    process.exit(1);
+  });
 
 // error handler
 app.use(function (err, req, res, next) {
