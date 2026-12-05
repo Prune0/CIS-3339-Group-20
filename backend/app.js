@@ -15,7 +15,7 @@ const app = express();
 // add cors header to the server
 app.use(
   cors({
-    origin: '*'
+    origin: process.env.CORS_ORIGIN || false
   })
 );
 
@@ -80,8 +80,7 @@ mongoose
 
 // error handler
 app.use(function (err, req, res, next) {
-  // logs error and error code to console
-  console.error(err.message, req);
+  console.error(err.message);
   if (!err.statusCode) {
     err.statusCode = 500;
   }

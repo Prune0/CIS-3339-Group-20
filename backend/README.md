@@ -77,11 +77,13 @@ Setup a .env file with the following variables: MONGO_URL, PORT, ORG_ID and JWT_
     ORG_ID = that is the orgid
     JWT_SECRET=this can be a randomly generated string. It is used to verify JWT tokens
 
-### Compiles and hot-reloads for development
+### Start the backend
 
-To start up the backend for devlopment run:
+Start the backend locally with:
 
     npm start
+
+Restart the process after changing backend code.
 
 ## Postman Documentation
 

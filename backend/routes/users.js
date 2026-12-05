@@ -13,26 +13,33 @@ const org = process.env.ORG_ID;
 
 // API endpoint to handle login
 router.post('/login', async (req, res) => {
-  const { username, password } = req.body;
+  const { username, password } = req.body || {};
+
+  if (typeof username !== 'string' || typeof password !== 'string') {
+    return res.status(401).json({ message: 'Invalid username or password' });
+  }
 
   try {
     const user = await users.findOne({ username: username, org: org });
-    if (!user) {
-      return res.status(400).json({ message: 'Invalid username' });
+    if (!user || !user.org) {
+      return res.status(401).json({ message: 'Invalid username or password' });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(400).json({ message: 'Invalid username or password' });
+      return res.status(401).json({ message: 'Invalid username or password' });
     }
 
     const payload = {
-      name: user.name,
-      role: user.role
+      name: user.username,
+      role: user.role,
+      orgId: user.org
     };
 
     // token expires in 30 days. This is not best security practice but still demonstrates how JWT work
-    const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '30d' });
+    const token = jwt.sign(payload, process.env.JWT_SECRET, {
+      expiresIn: '30d'
+    });
     res.json({ token });
   } catch (err) {
     res.status(500).send('Server error');
