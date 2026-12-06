@@ -1,52 +1,47 @@
 # Data Platform
 
-A Vue 3 web application and Express API for a nonprofit organization to manage
-clients, services, events, and event registrations. The backend stores data in
-MongoDB and scopes client, service, and event access to the organization in the
-user's authentication token.
+A Vue 3 web application and Express API for a nonprofit organization to manage clients, services, events, and event registrations. The backend stores data in MongoDB and scopes client, service, and event access to the organization in the user's authentication token.
 
 ## Prerequisites
 
-- Node.js 24.x (verified with Node.js 24.14.0 and npm 11.17.0). The package
-  manifests do not currently enforce a Node.js engine version.
+- Node.js 24.x (verified with Node.js 24.14.0 and npm 11.17.0).
 - npm, included with Node.js.
-- A MongoDB database that the backend can reach, either a local MongoDB
-  instance or MongoDB Atlas.
+- MongoDB, either a local instance or MongoDB Atlas.
 - Git to clone the repository.
 
-## Environment configuration
+## Environment Configuration
 
-The course repository currently tracks `backend/.env` and `frontend/.env` for
-the course/demo setup. Treat their values as exposed: do not reuse them for
-another project or a production deployment, and do not copy credentials or
-tokens into documentation, issues, or recordings. For a separate environment,
-create private environment files from `backend/.env.example` and
-`frontend/.env.example`, or configure the variables in the hosting provider's
-secret settings. Rotate course credentials when they are no longer needed.
+The repository includes `backend/.env` and `frontend/.env` for the course demonstration environment.
 
-### Backend variables
+All committed credentials must be dedicated to this course project only. Do not include personal credentials, credentials reused elsewhere, production secrets, or sensitive access tokens in the repository, screenshots, reports, or presentation.
+
+Treat committed credentials as exposed and rotate or disable them after grading. For separate environments, use the provided `.env.example` files or the hosting provider's environment settings.
+
+### Backend Variables
 
 | Variable | Purpose |
 | --- | --- |
-| `MONGO_URL` | MongoDB connection URI. Keep its credentials private. |
-| `PORT` | HTTP port for the API; defaults to `3000` when unset. |
-| `ORG_ID` | MongoDB ObjectId of the organization served by this backend. |
-| `JWT_SECRET` | Secret used to sign and verify login tokens. Use a strong, unique value outside the course environment. |
-| `CORS_ORIGIN` | Exact allowed frontend origin, including scheme and port when present; do not include a path or trailing slash. |
-| `SEED_VIEWER_USERNAME` / `SEED_VIEWER_PASSWORD` | Credentials for the viewer account created by database initialization. |
-| `SEED_EDITOR_USERNAME` / `SEED_EDITOR_PASSWORD` | Credentials for the editor account created by database initialization. |
+| `MONGO_URL` | MongoDB connection URI. |
+| `PORT` | HTTP port for the backend API, normally `3000` during local development. |
+| `ORG_ID` | MongoDB ObjectId of the organization served by the backend. |
+| `JWT_SECRET` | Secret used to sign and verify authentication tokens. |
+| `CORS_ORIGIN` | Exact frontend origin allowed to access the backend API. |
+| `SEED_VIEWER_USERNAME` | Username for the seeded viewer account. |
+| `SEED_VIEWER_PASSWORD` | Password for the seeded viewer account. |
+| `SEED_EDITOR_USERNAME` | Username for the seeded editor account. |
+| `SEED_EDITOR_PASSWORD` | Password for the seeded editor account. |
 
-### Frontend variable
+### Frontend Variables
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_ROOT_API` | Base URL of the backend API, for example `http://localhost:3000`. Vite embeds this value when building the frontend; rebuild after changing it. It is not a place for secrets. |
+| `VITE_ROOT_API` | Base URL of the backend API. Vite embeds this value during the frontend build. |
 
-## Install, initialize, and run locally
+## Install, Initialize, and Run Locally
 
 Run the backend and frontend in separate terminals from the repository root.
 
-### 1. Install backend dependencies and seed MongoDB
+### 1. Install Backend Dependencies and Initialize the Database
 
 ```powershell
 cd backend
@@ -54,35 +49,139 @@ npm ci
 npm run db:init
 ```
 
-`npm run db:init` uses `backend/.env` to connect to the configured database. It
-creates the configured organization, demo accounts, and sample clients,
-services, events, and registrations. The script is designed to be safe to run
-again: existing seed records are preserved rather than duplicated or reset.
-Make sure `MONGO_URL` points to the database you intend to use before running
-it.
+The database initialization command uses `backend/.env` to connect to the configured MongoDB database.
 
-### 2. Start the backend
+The initialization script creates:
 
-In the backend terminal:
+- One organization matching the configured `ORG_ID`.
+- Two demo users with bcrypt-hashed passwords.
+- 15 sample clients.
+- 15 sample services.
+- 15 sample events.
+- Five initial event registrations.
+
+The script is idempotent, meaning it can be run multiple times without duplicating or resetting existing seed records.
+
+The script validates its configuration, provides an initialization summary, and exits with a nonzero status if initialization fails.
+
+Make sure `MONGO_URL` points to the intended database before running the command.
+
+### 2. Start the Backend
+
+In the backend terminal, run:
 
 ```powershell
 npm start
 ```
 
-The API listens on the configured `PORT` (normally `http://localhost:3000`).
-Startup requires `MONGO_URL`, `ORG_ID`, and `JWT_SECRET`, and waits for the
-MongoDB connection before listening.
+The backend normally runs at:
 
-### 3. Install and start the frontend
+http://localhost:3000
 
-In a second terminal:
+The backend establishes its MongoDB connection before accepting requests.
+
+### 3. Install and Start the Frontend
+
+In a separate terminal, run:
 
 ```powershell
 cd frontend
+npm ci
+npm run dev
 ```
-Follow instructions in frontend README for setup and running as a local instance.
 
-## Hosting
+Open the URL displayed by Vite, normally:
+
+http://localhost:5173
+
+For local development, configure `frontend/.env` with:
+
+```env
+VITE_ROOT_API=http://localhost:3000
+```
+
+The backend's `CORS_ORIGIN` must match the frontend origin:
+
+```env
+CORS_ORIGIN=http://localhost:5173
+```
+
+## Demo Accounts
+
+Database initialization creates the following course demonstration accounts:
+
+| Username | Password | Role |
+| --- | --- | --- |
+| `admin` | `admin` | Editor |
+| `user` | `user` | Viewer |
+
+- **Editor:** Can view, create, update, and delete records and manage event registrations.
+- **Viewer:** Can search and view clients, services, and events but cannot perform restricted editing operations.
+
+Authentication and role permissions are enforced by both the frontend and backend.
+
+These demo credentials are intended for course use only.
+
+## Build and Verification
+
+### Production Build
+
+From the repository root, run:
+
+```powershell
+cd frontend
+npm ci
+npm run build
+```
+
+Vite generates the production frontend in `frontend/dist/`.
+
+The build uses `VITE_ROOT_API` to determine the backend API URL. Changing this variable requires rebuilding the frontend.
+
+### Production Preview
+
+From the `frontend` directory, run:
+
+```powershell
+npm run preview -- --port 5173 --strictPort
+```
+
+Make sure the Vite development server is stopped before starting the production preview.
+
+Open:
+
+http://localhost:5173
+
+Using port `5173` allows the production preview to work with the existing local backend CORS configuration.
+
+Alternatively, `npm run preview` normally uses port `4173`. If using that port, update the backend's `CORS_ORIGIN` accordingly and restart the backend.
+
+### Backend Health Check
+
+With the backend running, execute:
+
+```powershell
+Invoke-RestMethod http://localhost:3000/health
+```
+
+Example response:
+
+```json
+{
+  "status": "ok",
+  "db": "connected"
+}
+```
+
+### Testing
+
+The project does not currently have an automated test suite. The backend's `npm test` command is a placeholder, and the frontend does not define an automated test command.
+
+Verification is performed through production builds, manual browser testing, database initialization checks, and API requests.
+
+## Deployment
+
+The frontend and backend are deployed separately using Render, with MongoDB Atlas providing the database.
 
 ### Live Services
 
@@ -90,235 +189,132 @@ Follow instructions in frontend README for setup and running as a local instance
 | --- | --- |
 | Frontend | https://group20-frontend.onrender.com |
 | Backend API | https://group20-api.onrender.com |
+| Backend Health Check | https://group20-api.onrender.com/health |
 
-Both services deploy from the `main` branch of [Prune0/CIS-3339-Group-20](https://github.com/Prune0/CIS-3339-Group-20) on Render's free tier. A free-tier service spins down after inactivity, so the first request after inactivity can take up to one minute.
+Both services deploy from the `main` branch of the GitHub repository:
 
-### Frontend
+https://github.com/Prune0/CIS-3339-Group-20
 
-| Setting | Render configuration |
+### Backend Deployment
+
+Create a Render Web Service using the following configuration:
+
+| Setting | Render Configuration |
 | --- | --- |
-| Service type | Static Site |
-| Root Directory | `frontend` |
-| Build Command | `npm install && npm run build` |
-| Publish Directory | `dist` |
-
-Set the frontend environment variable `VITE_ROOT_API` to the backend URL with no trailing slash:
-
-| Name | Description |
-| --- | --- |
-| `VITE_ROOT_API` | Base URL for the backend API |
-
-Vite bakes `VITE_*` variables into the frontend during the build, not at runtime. After changing `VITE_ROOT_API`, use a Render **Manual Deploy** to rebuild and publish the frontend.
-
-### SPA Fallback
-
-Configure a rewrite in the Render Static Site settings:
-
-| Source | Destination | Action |
-| --- | --- | --- |
-| `/*` | `/index.html` | Rewrite |
-
-This allows direct navigation to Vue Router paths instead of a 404 from the static host. Verify it by opening `/clientdetails/abc` directly on the frontend and pressing F5; the app should reload normally rather than showing a not-found response.
-
-### Backend
-
-| Setting | Render configuration |
-| --- | --- |
-| Service type | Web Service |
+| Service Type | Web Service |
+| Branch | `main` |
 | Root Directory | `backend` |
 | Runtime | Node |
 | Build Command | `npm install` |
 | Start Command | `npm start` |
 
-Render supplies `PORT` automatically, so it does not need to be set manually.
+Render supplies the `PORT` environment variable automatically.
 
-### Backend Environment Variables
+Configure the following backend environment variables in Render:
 
-| Name | Description |
+| Variable | Configuration |
 | --- | --- |
-| `MONGO_URL` | MongoDB connection URL for the Atlas database |
-| `PORT` | HTTP port supplied automatically by Render |
-| `ORG_ID` | MongoDB organization ObjectId used to scope application data |
-| `JWT_SECRET` | Secret used to sign and verify JWT authentication tokens |
-| `CORS_ORIGIN` | Frontend origin allowed to make cross-origin requests, with no trailing slash |
+| `MONGO_URL` | Connection URI for the course MongoDB Atlas database. |
+| `ORG_ID` | ObjectId matching the initialized organization in MongoDB. |
+| `JWT_SECRET` | Strong, unique secret used for authentication tokens. |
+| `CORS_ORIGIN` | `https://group20-frontend.onrender.com` |
 
-Do not commit real environment values, connection strings, or secrets.
+Configure sensitive environment values through Render's environment settings rather than uploading private environment files.
 
-**Code/configuration conflict:** the backend code currently calls `cors({ origin: '*' })` and does not read `CORS_ORIGIN`; it also contains no `.env.example`. The `CORS_ORIGIN` value listed above is therefore a requested deployment setting, but the current code must be changed to read it before it will take effect.
+The deployed `ORG_ID` must match the organization associated with the initialized demo accounts and sample records.
 
-### Database
+### Database Initialization for Deployment
 
-The deployed database is MongoDB Atlas with the database name `dataplatform`.
+The deployed database uses MongoDB Atlas with the database name `dataplatform`.
 
-**Code/configuration conflict:** the repository currently has no `db:init` script in `backend/package.json`, no seed script in `backend`, and no `.env.example`. As a result, `npm run db:init` is not currently available and should not be reported as working until a seed script and matching package script are added.
+Before deploying against a new database, configure the backend environment variables to point to the intended database and organization.
 
-The manual setup documented in `PROJECT-SETUP.md` describes these demo accounts:
+Database initialization requires all backend environment variables listed in the Environment Configuration section, including the four `SEED_*` variables.
 
-| Username | Role |
-| --- | --- |
-| `john` | `viewer` |
-| `marry` | `editor` |
+From a local terminal configured to access the intended database, run:
 
-Passwords are intentionally not reproduced here. After the database is initialized or seeded, configure `ORG_ID` to match the organization associated with these users.
-
-### Verifying a Deployment
-
-- [ ] The frontend page loads.
-- [ ] Browser network requests go to `https://group20-api.onrender.com`, not `localhost`.
-- [ ] A wrong password shows `Invalid username or password`.
-- [ ] A real demo or production account logs in successfully.
-- [ ] Refreshing a deep link such as `/clientdetails/abc` works.
-
-### Acceptance Criteria
-
-Before finalizing a deployment, verify all of the following:
-
-- [x] From the `frontend` folder, `npm run build` exits with code `0` and has no unresolved imports. The production build was verified successfully with Vite.
-- [ ] From the `frontend` folder, `npm run serve` starts the production preview locally. Open the URL printed by Vite and test the built app, not `npm run dev`.
-- [ ] Set `VITE_ROOT_API=https://group20-api.onrender.com` in the Render Static Site environment and redeploy. The build reads this variable through `import.meta.env.VITE_ROOT_API`; there is no required hard-coded localhost API URL in the frontend source.
-- [ ] The frontend preview and deployed frontend can reach `https://group20-api.onrender.com`. The backend must allow requests from `https://group20-frontend.onrender.com`.
-- [ ] Directly open `/clientdetails/abc` and press F5. With the Render SPA rewrite `/*` -> `/index.html` (`Rewrite`) in place, the nested route reloads.
-- [ ] Run the final demo from `https://group20-frontend.onrender.com`, using the production build; do not use the Vite development server.
-- [ ] Record the hosting setup used here: GitHub `main`, Render Static Site for the frontend, Render Web Service for the backend, MongoDB Atlas database `dataplatform`, and the settings documented above.
-
-**Local environment note:** [frontend/.env](frontend/.env) currently sets `VITE_ROOT_API` to a localhost URL for local development. This is not a source-code fallback: it is only the local Vite environment file. Set the deployed value in Render and manually redeploy so Vite bakes in `https://group20-api.onrender.com`.
-
-**CORS status:** the current backend allows all origins (`origin: '*'`), so the deployed frontend can make requests to it. The requested `CORS_ORIGIN` setting is not yet enforced by the code because the backend must be changed to read `process.env.CORS_ORIGIN`.
-
-### Redeploying
-
-Pushes to `main` trigger automatic deploys for both Render services. Use a Render **Manual Deploy** after changing `VITE_ROOT_API` or any other environment variable that is baked into or read by a service at startup.
-
+```powershell
+cd backend
 npm ci
-npm run dev
+npm run db:init
 ```
 
-Open the Vite URL shown in the terminal, normally `http://localhost:5173`.
-For local development, `frontend/.env` should set `VITE_ROOT_API` to
-`http://localhost:3000`, and `backend/.env` should allow the frontend's exact
-origin with `CORS_ORIGIN=http://localhost:5173`.
+If the database has already been initialized, it does not need to be reset or manually recreated.
 
-### Demo accounts
+### Frontend Deployment
 
-Database initialization creates these accounts from the configured seed
-variables:
+Create a Render Static Site using the following configuration:
 
-| Username | Role | Password source |
+| Setting | Render Configuration |
+| --- | --- |
+| Service Type | Static Site |
+| Branch | `main` |
+| Root Directory | `frontend` |
+| Build Command | `npm install && npm run build` |
+| Publish Directory | `dist` |
+
+Configure the following frontend environment variable in Render:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_ROOT_API` | `https://group20-api.onrender.com` |
+
+Do not include a trailing slash in the API URL.
+
+Vite embeds `VITE_ROOT_API` into the frontend during the build. After changing this variable, rebuild and redeploy the frontend.
+
+### SPA Fallback
+
+The application uses Vue Router with browser history URLs.
+
+Configure the following rewrite rule in the Render Static Site settings:
+
+| Source | Destination | Action |
 | --- | --- | --- |
-| `admin` | Editor | `SEED_EDITOR_PASSWORD` in `backend/.env` |
-| `user` | Viewer | `SEED_VIEWER_PASSWORD` in `backend/.env` |
+| `/*` | `/index.html` | Rewrite |
 
-Use the demo passwords only with the course database. Do not reuse them for a
-real deployment.
+This allows direct navigation to nested application routes and browser refreshes without receiving a hosting-level 404 response.
 
-## Build and verification
+The repository also includes `frontend/public/_redirects` for hosting providers that support Netlify-style redirect configuration.
 
-Create the production frontend from `frontend/`:
+To verify the SPA fallback, log in, navigate to an existing client's details page, and refresh the browser.
 
-```powershell
-npm run build
+The default Vite base path assumes the application is hosted at the domain root. Hosting under a subdirectory requires additional Vite and router configuration.
+
+### CORS Configuration
+
+The backend restricts cross-origin requests to the configured frontend origin.
+
+For local development and production preview:
+
+```env
+CORS_ORIGIN=http://localhost:5173
 ```
 
-Vite writes the static site to `frontend/dist/`. The build reads
-`VITE_ROOT_API` at build time. For a different backend, set the variable before
-building and rebuild:
+For the Render deployment:
 
-```powershell
-$env:VITE_ROOT_API = "https://api.example.com"
-npm run build
+```env
+CORS_ORIGIN=https://group20-frontend.onrender.com
 ```
 
-On macOS/Linux, the equivalent is:
+Do not include a trailing slash or URL path.
 
-```sh
-VITE_ROOT_API=https://api.example.com npm run build
-```
+The frontend must also use the correct backend URL through `VITE_ROOT_API`.
 
-To serve the production build locally:
+## Known Limitations
 
-```powershell
-npm run preview
-```
+- The project does not currently have an automated test suite.
+- Changes to `VITE_ROOT_API` require rebuilding the frontend.
+- The backend supports one configured organization per deployment through `ORG_ID`.
+- The health endpoint returns HTTP 200 even when the database is disconnected.
+- Authentication tokens are stored in browser `localStorage`.
+- Render's free-tier backend may experience startup delays after inactivity.
+- Committed course environment credentials must be treated as exposed and must not be reused outside this project.
 
-Vite Preview normally serves on `http://localhost:4173`. Set the backend's
-`CORS_ORIGIN` to that exact origin while testing the preview if it needs to make
-API requests.
+## Additional Project Documentation
 
-Check backend availability with:
-
-```powershell
-Invoke-RestMethod http://localhost:3000/health
-```
-
-The endpoint is public and reports the database state, for example
-`{ "status": "ok", "db": "connected" }`.
-
-### Automated tests
-
-There is not currently an automated test suite. The backend's `npm test` script
-is a placeholder that exits with an error, and the frontend does not define a
-test script. Do not treat either as a passing test command; use the build and
-manual smoke checks above.
-
-## Deployment
-
-Deploy the backend and frontend separately. Use the hosting provider's
-environment-variable/secret settings rather than uploading `.env` files.
-
-### Backend API
-
-1. Deploy `backend/` as a Node.js web service.
-2. Use `npm ci` as the install/build step and `npm start` as the start command.
-3. Configure `MONGO_URL`, `ORG_ID`, and a unique `JWT_SECRET`. Set `PORT` if the
-   host does not provide it.
-4. Run `npm run db:init` once against the intended database before users log
-   in. The seed command also requires `CORS_ORIGIN` and the four `SEED_*`
-   variables.
-5. Set `CORS_ORIGIN` to the exact deployed frontend origin, such as
-   `https://your-site.example`. The backend allows only that configured origin.
-6. Confirm the deployed API's `/health` endpoint responds.
-
-### Static frontend
-
-1. Deploy `frontend/` as a static site.
-2. Set `VITE_ROOT_API` in the build environment to the deployed backend URL
-   (no trailing slash).
-3. Use `npm ci` to install dependencies, `npm run build` as the build command,
-   and `dist` as the publish directory.
-4. Configure the static host to serve `index.html` for client-side routes.
-   `frontend/public/_redirects` contains `/* /index.html 200` for hosts that
-   support the Netlify-style redirects file. For other hosts, add the
-   equivalent SPA rewrite rule in their dashboard/configuration.
-5. Set the backend's `CORS_ORIGIN` to the frontend's final HTTPS origin, then
-   rebuild the frontend if its backend URL changed.
-
-The Vue Router uses browser history URLs. The SPA fallback is required so a
-direct visit or refresh on a route such as `/events` serves `index.html` rather
-than a host-level 404. The default Vite base path assumes the app is hosted at
-the domain root; subdirectory hosting needs additional Vite/router base
-configuration.
-
-## Known limitations
-
-- Neither application currently has an automated test suite. The backend
-  `npm test` command is only a placeholder.
-- `VITE_ROOT_API` is compiled into the frontend bundle, so each environment
-  needs its own build (or a future runtime-configuration mechanism).
-- The backend is configured for one organization per deployment through
-  `ORG_ID`. The seed data creates one organization; cross-organization
-  isolation demos need a separate test organization and records.
-- The health endpoint reports `"db": "disconnected"` if MongoDB disconnects,
-  but currently still returns HTTP 200 with `"status": "ok"`.
-- Authentication tokens are stored in browser `localStorage`; a production
-  deployment should assess the XSS exposure and consider a secure,
-  `HttpOnly` cookie design with appropriate CSRF protections.
-- `backend/.env` is tracked for the course/demo configuration. Treat its
-  values as exposed and replace/rotate them before any non-course deployment.
-
-## Additional project documentation
-
-- [Backend setup and database initialization](backend/README.md)
-- [Database initialization notes](README-D1.md)
-- [Authentication and security notes](README-S1.md)
-- [API contracts](API-CONTRACTS.md)
-- [Project requirements and task assignments](Project-README.md)
+- [Backend Setup and Database Initialization](backend/README.md)
+- [D1 - Database Initialization](README-D1.md)
+- [S1 - Authentication and Security](README-S1.md)
+- [API Contracts](API-CONTRACTS.md)
+- [Project Requirements and Task Assignments](Project-README.md)
